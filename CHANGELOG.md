@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 
 | Version | Release Date | Release Notes | Fixed | Known bugs |
 | ------- | ------------ | ------------- | ----- | ---------- |
+| v1.1.11  | 2026-12-03   | **OpenVPN Version**: `2.7.10` </br> **OpenVPN Exporter Version**: `1.1.2` </br> **golang Version**: `1.27.4` </br> **Ubuntu Version**: `24.04` | Upgraded OpenVPN version `2.7.9` -> `2.7.10` | No |
 | v1.1.10  | 2026-11-19   | **OpenVPN Version**: `2.7.9` </br> **OpenVPN Exporter Version**: `1.1.2` </br> **golang Version**: `1.27.4` </br> **Ubuntu Version**: `24.04` | Upgraded golang version `1.27.3` -> `1.27.4` | No |
 | v1.1.9  | 2026-11-06   | **OpenVPN Version**: `2.7.9` </br> **OpenVPN Exporter Version**: `1.1.2` </br> **golang Version**: `1.27.3` </br> **Ubuntu Version**: `24.04` | [Upgraded OpenVPN version](https://github.com/OpenVPN/openvpn/releases/tag/v2.7.8) 2.7.8 → 2.7.9 | No |
 | v1.1.8  | 2026-10-22   | **OpenVPN Version**: `2.7.8` </br> **OpenVPN Exporter Version**: `1.1.2` </br> **golang Version**: `1.27.3` </br> **Ubuntu Version**: `24.04` | [Upgraded OpenVPN version](https://github.com/OpenVPN/openvpn/releases/tag/v2.7.8) 2.7.5 → 2.7.8 <BR> - OpenVPN Exporter 1.1.1 → 1.1.2 <BR> - Go 1.26.4 → 1.27.3 ([release notes](https://go.dev/doc/devel/release#go1.27.3)) <BR> - Added weekly automated version check <BR> - Removed bullseye test client | No |

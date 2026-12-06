@@ -1,7 +1,7 @@
 #!/bin/bash
 source versions.sh
 
-for CLIENT_NAME in "${CLIENT_IMAGE_VERSIONS[@]}"; do
+for CLIENT_NAME in "${CLIENT_IMAGE_VERSIONS[@]}" "${DCO_TEST_CLIENTS[@]}"; do
     CLIENT_CONF="/home/openvpn/config/client-${CLIENT_NAME}.conf"
     
     echo "Generating client configuration file: $CLIENT_CONF"
@@ -12,7 +12,7 @@ for CLIENT_NAME in "${CLIENT_IMAGE_VERSIONS[@]}"; do
 client
 dev tun
 EOF
-if [[ "${CLIENT_NAME}" == "bookworm" && "${OPENVPN_VERSION}" == v2.7* ]]; then
+if [[ "${CLIENT_NAME}" == *-udp || ( "${CLIENT_NAME}" == "bookworm" && "${OPENVPN_VERSION}" == v2.7* ) ]]; then
     echo "remote 192.168.200.100 443 udp" >> "$CLIENT_CONF"
 else
     echo "remote 192.168.200.100 443 tcp" >> "$CLIENT_CONF"
@@ -42,11 +42,14 @@ EOF
         echo "</tls-crypt>" >> "$CLIENT_CONF"
         cat >> "$CLIENT_CONF" << 'EOF'
 data-ciphers AES-256-GCM
-# Use a plain tun device like the old distro clients did: OpenVPN built from
-# source would otherwise use kernel DCO (ovpn module) inside the container.
-disable-dco
 verb 3
 EOF
+        # Use a plain tun device like the old distro clients did: OpenVPN built
+        # from source would otherwise use kernel DCO (ovpn module) in the
+        # container. dco-* clients keep DCO on for testing/dco-debug.sh.
+        if [[ "${CLIENT_NAME}" != dco-* ]]; then
+            echo "disable-dco" >> "$CLIENT_CONF"
+        fi
     elif [[ "${OPENVPN_VERSION}" == v2.6* ]]; then
         echo "<tls-auth>" >> "$CLIENT_CONF"
         cat /home/openvpn/config/ta.key >> "$CLIENT_CONF"

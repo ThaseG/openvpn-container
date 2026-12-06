@@ -42,6 +42,9 @@ EOF
         echo "</tls-crypt>" >> "$CLIENT_CONF"
         cat >> "$CLIENT_CONF" << 'EOF'
 data-ciphers AES-256-GCM
+# Offer only the hybrid post-quantum group: the TLS handshake succeeds only
+# if the server negotiates ML-KEM.
+tls-groups X25519MLKEM768
 verb 3
 EOF
     elif [[ "${OPENVPN_VERSION}" == v2.6* ]]; then

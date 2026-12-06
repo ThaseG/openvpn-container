@@ -6,6 +6,8 @@ FROM debian:12-slim AS openvpn-builder
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV OPENVPN_VERSION=v2.7.10
+ENV OPENSSL_VERSION=openssl-4.1.1
+ENV OPENSSL_PREFIX=/opt/openssl
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
@@ -14,7 +16,7 @@ RUN apt-get update && \
     automake \
     python3-docutils \
     libtool \
-    libssl-dev \
+    perl \
     liblzo2-dev \
     liblz4-dev \
     libpam0g-dev \
@@ -28,14 +30,33 @@ RUN apt-get update && \
     && apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
-# Build OpenVPN
+# Build OpenSSL from the upstream GitHub tag
+RUN git clone --depth 1 --branch ${OPENSSL_VERSION} https://github.com/openssl/openssl.git /tmp/openssl && \
+    cd /tmp/openssl && \
+    ./Configure \
+        --prefix=${OPENSSL_PREFIX} \
+        --openssldir=${OPENSSL_PREFIX}/ssl \
+        --libdir=lib \
+        shared no-tests no-docs \
+        "-Wl,-rpath,${OPENSSL_PREFIX}/lib" && \
+    make -j$(nproc) && \
+    make install_sw install_ssldirs && \
+    rm -rf /tmp/openssl ${OPENSSL_PREFIX}/lib/*.a && \
+    ${OPENSSL_PREFIX}/bin/openssl version -a
+
+# Build OpenVPN against that OpenSSL
 RUN git clone https://github.com/OpenVPN/openvpn.git /opt/openvpn && \
     cd /opt/openvpn && \
     git checkout ${OPENVPN_VERSION} && \
     autoreconf -vi && \
-    ./configure && \
+    ./configure \
+        OPENSSL_CFLAGS="-I${OPENSSL_PREFIX}/include" \
+        OPENSSL_LIBS="-L${OPENSSL_PREFIX}/lib -lssl -lcrypto" \
+        LDFLAGS="-Wl,-rpath,${OPENSSL_PREFIX}/lib" && \
     make -j$(nproc) && \
     make install && \
+    ldd /usr/local/sbin/openvpn | grep -q "${OPENSSL_PREFIX}/lib/libssl" && \
+    /usr/local/sbin/openvpn --version | head -n 2 && \
     rm -rf /opt/openvpn/sample/sample-keys/*.key \
            /opt/openvpn/sample/sample-config-files/loopback-client
 
@@ -89,7 +110,6 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     ca-certificates \
-    libssl3t64 \
     liblzo2-2 \
     liblz4-1 \
     libpam0g \
@@ -100,7 +120,6 @@ RUN apt-get update && \
     iproute2 \
     curl \
     vim \
-    openssl \
     sudo \
     iptables \
     && apt-get upgrade -y \
@@ -118,6 +137,16 @@ RUN echo "openvpn ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/openvpn && \
 # Create directories
 RUN mkdir -p /home/openvpn/config /home/openvpn/logs /home/openvpn/exporter && \
     chown -R openvpn:openvpn /home/openvpn
+
+# Copy OpenSSL built from source; it takes precedence over any distro copy
+# pulled in as a dependency (e.g. by curl). Use the system CA bundle.
+COPY --from=openvpn-builder /opt/openssl/bin /opt/openssl/bin
+COPY --from=openvpn-builder /opt/openssl/lib /opt/openssl/lib
+COPY --from=openvpn-builder /opt/openssl/ssl /opt/openssl/ssl
+RUN rm -rf /opt/openssl/lib/pkgconfig /opt/openssl/ssl/certs && \
+    ln -s /etc/ssl/certs /opt/openssl/ssl/certs && \
+    ln -s /opt/openssl/bin/openssl /usr/local/bin/openssl && \
+    openssl version
 
 # Copy OpenVPN binary and necessary files from builder
 COPY --from=openvpn-builder /usr/local/sbin/openvpn /usr/local/sbin/openvpn

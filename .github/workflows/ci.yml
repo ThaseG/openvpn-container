@@ -315,6 +315,10 @@ jobs:
             echo "::error::${client} cannot reach 10.10.10.10 through the tunnel"
             echo "--- ${client} logs (last 60 lines) ---"
             docker logs "$client" 2>&1 | tail -n 60
+            echo "--- ${client} network ---"
+            docker exec "$client" ip -d link show tun0 || true
+            docker exec "$client" ip addr || true
+            docker exec "$client" ip route || true
             failed=1
           fi
         done

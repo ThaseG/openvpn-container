@@ -42,6 +42,9 @@ EOF
         echo "</tls-crypt>" >> "$CLIENT_CONF"
         cat >> "$CLIENT_CONF" << 'EOF'
 data-ciphers AES-256-GCM
+# Use a plain tun device like the old distro clients did: OpenVPN built from
+# source would otherwise use kernel DCO (ovpn module) inside the container.
+disable-dco
 verb 3
 EOF
     elif [[ "${OPENVPN_VERSION}" == v2.6* ]]; then

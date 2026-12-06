@@ -308,10 +308,27 @@ jobs:
 
     - name: Run ping test
       run: |
+        {
+          echo "## E2E: tunnel connectivity (ping 10.10.10.10 through the VPN)"
+          echo
+          echo "| Client | Protocol | Tunnel IP | Packet loss | Avg RTT | Result |"
+          echo "| ------ | -------- | --------- | ----------- | ------- | ------ |"
+        } >> "$GITHUB_STEP_SUMMARY"
         failed=0
         for client in openvpn-client-bookworm openvpn-client-jammy; do
+          name="${client#openvpn-client-}"
           echo "### ${client}"
-          if ! docker exec "$client" ping 10.10.10.10 -c 5 -s 1300; then
+          proto=$(docker exec "$client" awk '/^remote /{print toupper($4)}' "/home/openvpn/config/client-${name}.conf" 2>/dev/null || true)
+          tunip=$(docker exec "$client" ip -4 -o addr show tun0 2>/dev/null | awk '{print $4}' || true)
+          if out=$(docker exec "$client" ping 10.10.10.10 -c 5 -s 1300 2>&1); then rc=0; else rc=1; fi
+          echo "$out"
+          loss=$(echo "$out" | grep -o '[0-9.]*% packet loss' | cut -d' ' -f1)
+          rtt=$(echo "$out" | awk -F'/' '/^rtt|^round-trip/{print $5 " ms"}')
+          if [ "$rc" -eq 0 ]; then
+            result="✅ pass"
+          else
+            result="❌ fail"
+            failed=1
             echo "::error::${client} cannot reach 10.10.10.10 through the tunnel"
             echo "--- ${client} logs (last 60 lines) ---"
             docker logs "$client" 2>&1 | tail -n 60
@@ -319,8 +336,8 @@ jobs:
             docker exec "$client" ip -d link show tun0 || true
             docker exec "$client" ip addr || true
             docker exec "$client" ip route || true
-            failed=1
           fi
+          echo "| ${name} | ${proto:-?} | ${tunip:--} | ${loss:--} | ${rtt:--} | ${result} |" >> "$GITHUB_STEP_SUMMARY"
         done
         if [ "$failed" -ne 0 ]; then
           echo "--- openvpn-server logs (last 80 lines) ---"
@@ -332,23 +349,51 @@ jobs:
       run: |
         # No tls-groups is set, so OpenSSL defaults apply; OpenSSL 3.5+ prefers
         # the hybrid X25519MLKEM768 group. The log line shows what was negotiated.
-        echo "### openvpn-server control channel (ML-KEM peers)"
-        docker logs openvpn-server 2>&1 | grep "Control Channel:.*MLKEM" || true
+        # field <Control Channel line> <label> - value after "label: " up to the next comma
+        field() { echo "$1" | grep -o "$2: [^,]*" | head -1 | sed "s/^$2: //"; }
+        {
+          echo "## E2E: post-quantum key exchange (control channel)"
+          echo
+          echo "| Client | TLS | Cipher | Key agreement | Result |"
+          echo "| ------ | --- | ------ | ------------- | ------ |"
+        } >> "$GITHUB_STEP_SUMMARY"
         failed=0
         for client in openvpn-client-bookworm openvpn-client-jammy; do
+          name="${client#openvpn-client-}"
+          line=$(docker logs "$client" 2>&1 | grep "Control Channel:" | tail -1)
           echo "### ${client} control channel"
-          docker logs "$client" 2>&1 | grep "Control Channel:" || true
+          echo "${line:-<none>}"
+          tls=$(echo "$line" | grep -o 'TLSv[0-9.]*' | head -1)
+          cipher=$(echo "$line" | grep -o 'TLS_[A-Z0-9_]*' | head -1)
+          kex=$(field "$line" "key agreement")
           if ! docker logs "$client" 2>&1 | grep -q "Initialization Sequence Completed"; then
             echo "::error::${client} did not connect"
             docker logs "$client" 2>&1 | tail -n 50
+            result="❌ not connected"
             failed=1
-          elif ! docker logs "$client" 2>&1 | grep -q "Control Channel:.*MLKEM"; then
+          elif [[ "$kex" != *MLKEM* ]]; then
             echo "::error::${client} control channel was not negotiated with an ML-KEM key exchange group"
+            result="❌ not post-quantum"
             failed=1
           else
-            echo "${client}: post-quantum key exchange (X25519MLKEM768) in use"
+            echo "${client}: post-quantum key exchange (${kex}) in use"
+            result="✅ post-quantum"
           fi
+          echo "| ${name} | ${tls:--} | ${cipher:--} | ${kex:--} | ${result} |" >> "$GITHUB_STEP_SUMMARY"
         done
+        # Server side of the same handshakes
+        {
+          echo
+          echo "Server view:"
+          echo
+          echo "| Peer | Key agreement |"
+          echo "| ---- | ------------- |"
+          docker logs openvpn-server 2>&1 | grep "Control Channel:" | while read -r line; do
+            peer=$(echo "$line" | grep -o '[a-z0-9-]*:192\.168\.[0-9.]*:[0-9]*' | head -1)
+            echo "| ${peer:-?} | $(field "$line" "key agreement") |"
+          done
+          echo
+        } >> "$GITHUB_STEP_SUMMARY"
         exit $failed
 
     - name: Wait for 30 seconds
@@ -357,9 +402,35 @@ jobs:
     - name: GET exporter data
       run: |
         echo "# curl -vvv http://192.168.200.100:9234/metrics"
-        curl -vvv http://192.168.200.100:9234/metrics
+        metrics=$(curl -fsS -vvv http://192.168.200.100:9234/metrics)
+        echo "$metrics"
         echo "# curl -vvv http://192.168.200.100:9234/sessions_local"
-        curl -vvv http://192.168.200.100:9234/sessions_local
+        sessions=$(curl -fsS -vvv http://192.168.200.100:9234/sessions_local)
+        echo "$sessions"
+        total=$(echo "$metrics" | awk '/^ovpn_sessions_total /{print $2}')
+        up=$(echo "$metrics" | awk '/^probe_success/{print $2}')
+        {
+          echo "## E2E: exporter"
+          echo
+          echo "| Check | Value |"
+          echo "| ----- | ----- |"
+          echo "| probe_success | ${up:--} |"
+          echo "| Active sessions | ${total:--} |"
+          echo
+          echo "<details><summary>/metrics</summary>"
+          echo
+          echo '```'
+          echo "$metrics"
+          echo '```'
+          echo "</details>"
+          echo
+          echo "<details><summary>/sessions_local</summary>"
+          echo
+          echo '```'
+          echo "$sessions"
+          echo '```'
+          echo "</details>"
+        } >> "$GITHUB_STEP_SUMMARY"
 
   post-clean-up:
     runs-on: self-hosted

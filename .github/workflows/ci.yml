@@ -432,12 +432,6 @@ jobs:
           echo "</details>"
         } >> "$GITHUB_STEP_SUMMARY"
 
-    - name: DCO investigation (non-blocking)
-      # Clients with kernel data channel offload connect but pass no traffic;
-      # this collects where the packets disappear. Never fails the job.
-      continue-on-error: true
-      run: bash testing/dco-debug.sh
-
   post-clean-up:
     runs-on: self-hosted
     if: always()

@@ -13,7 +13,3 @@ OPENSSL_VERSION='openssl-4.1.1'
 # Test client images. They build OpenVPN and OpenSSL from source with the
 # versions above (ENV defaults in testing/openvpn_client_*.dockerfile).
 CLIENT_IMAGE_VERSIONS=("bookworm" "jammy")
-
-# Extra clients for the DCO investigation (testing/dco-debug.sh): same image as
-# bookworm, but with kernel data channel offload left enabled.
-DCO_TEST_CLIENTS=("dco-udp" "dco-tcp")

@@ -37,14 +37,14 @@ openssl x509 -req -in /home/openvpn/config/server.csr \
 
 # Generate client private keys using Ed25519 (Curve25519)
 echo "Generating client private keys with Ed25519 (Curve25519)"
-for client in "${CLIENT_IMAGE_VERSIONS[@]}" "${DCO_TEST_CLIENTS[@]}"; do
+for client in "${CLIENT_IMAGE_VERSIONS[@]}"; do
     openssl genpkey -algorithm ED25519 -out /home/openvpn/config/${client}.key
     echo "✓ Generated private key for ${client}"
 done
 
 # Generate client CSRs
 echo "Generating client CSRs"
-for client in "${CLIENT_IMAGE_VERSIONS[@]}" "${DCO_TEST_CLIENTS[@]}"; do
+for client in "${CLIENT_IMAGE_VERSIONS[@]}"; do
     openssl req -new -key /home/openvpn/config/${client}.key \
         -out /home/openvpn/config/${client}.csr \
         -subj "/C=SK/L=Kosice/O=Test/OU=Test/CN=${client}.openvpn.com"
@@ -53,7 +53,7 @@ done
 
 # Sign client CSRs and generate certificates
 echo "Signing client CSRs and generating certificates"
-for client in "${CLIENT_IMAGE_VERSIONS[@]}" "${DCO_TEST_CLIENTS[@]}"; do
+for client in "${CLIENT_IMAGE_VERSIONS[@]}"; do
     openssl x509 -req -in /home/openvpn/config/${client}.csr \
         -CA /home/openvpn/config/ca/ca.crt \
         -CAkey /home/openvpn/config/ca/ca.key \

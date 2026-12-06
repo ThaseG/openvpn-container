@@ -34,7 +34,7 @@ echo "ecdh-curve X25519" >> "$SERV_COMMON_CONF"
 echo "dh none" >> "$SERV_COMMON_CONF"
 # echo "dh /home/openvpn/config/dh2048.pem" >> "$SERV_COMMON_CONF"
 echo "topology subnet" >> "$SERV_COMMON_CONF"
-echo 'push "route 0.0.0.0 0.0.0.0"' >> "$SERV_COMMON_CONF"
+echo 'push "redirect-gateway def1"' >> "$SERV_COMMON_CONF"
 echo 'push "dhcp-option DNS 1.1.1.1"' >> "$SERV_COMMON_CONF"
 echo 'push "dhcp-option DNS 8.8.8.8"' >> "$SERV_COMMON_CONF"
 echo "keepalive 10 120" >> "$SERV_COMMON_CONF"
@@ -91,7 +91,11 @@ data-ciphers AES-256-GCM
 
 # Networking
 server 10.0.0.0 255.255.255.0
-push "route 0.0.0.0 0.0.0.0"
+# Send all client traffic through the VPN. def1 adds 0.0.0.0/1 + 128.0.0.0/1,
+# which win over the client's own default route whatever the metric (with
+# DCO, OpenVPN installs routes with metric 200, so "route 0.0.0.0 0.0.0.0"
+# would lose to an existing default route).
+push "redirect-gateway def1"
 push "dhcp-option DNS 1.1.1.1"
 push "dhcp-option DNS 8.8.8.8"
 keepalive 10 120

@@ -308,13 +308,26 @@ jobs:
 
     - name: Run ping test
       run: |
-        docker exec openvpn-client-bookworm ping 10.10.10.10 -c 5 -s 1300
-        docker exec openvpn-client-jammy ping 10.10.10.10 -c 5 -s 1300
+        failed=0
+        for client in openvpn-client-bookworm openvpn-client-jammy; do
+          echo "### ${client}"
+          if ! docker exec "$client" ping 10.10.10.10 -c 5 -s 1300; then
+            echo "::error::${client} cannot reach 10.10.10.10 through the tunnel"
+            echo "--- ${client} logs (last 60 lines) ---"
+            docker logs "$client" 2>&1 | tail -n 60
+            failed=1
+          fi
+        done
+        if [ "$failed" -ne 0 ]; then
+          echo "--- openvpn-server logs (last 80 lines) ---"
+          docker logs openvpn-server 2>&1 | tail -n 80
+        fi
+        exit $failed
 
     - name: Run post-quantum key exchange test
       run: |
-        # Clients offer only X25519MLKEM768 (tls-groups), so a working tunnel
-        # already proves the server negotiated it; the log line confirms it.
+        # No tls-groups is set, so OpenSSL defaults apply; OpenSSL 3.5+ prefers
+        # the hybrid X25519MLKEM768 group. The log line shows what was negotiated.
         echo "### openvpn-server control channel (ML-KEM peers)"
         docker logs openvpn-server 2>&1 | grep "Control Channel:.*MLKEM" || true
         failed=0
@@ -322,7 +335,7 @@ jobs:
           echo "### ${client} control channel"
           docker logs "$client" 2>&1 | grep "Control Channel:" || true
           if ! docker logs "$client" 2>&1 | grep -q "Initialization Sequence Completed"; then
-            echo "::error::${client} did not connect: server did not accept X25519MLKEM768"
+            echo "::error::${client} did not connect"
             docker logs "$client" 2>&1 | tail -n 50
             failed=1
           elif ! docker logs "$client" 2>&1 | grep -q "Control Channel:.*MLKEM"; then

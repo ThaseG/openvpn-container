@@ -67,8 +67,8 @@ RUN git clone https://github.com/OpenVPN/openvpn.git /opt/openvpn && \
 FROM debian:12-slim AS go-builder
 
 ENV DEBIAN_FRONTEND=noninteractive
-ENV GO_VERSION=1.27.4
-ENV OPENVPN_EXPORTER_VERSION=v1.1.2
+ENV GO_VERSION=1.27.5
+ENV OPENVPN_EXPORTER_VERSION=v1.1.3
 ENV GOPATH=/go
 ENV PATH=$PATH:/usr/local/go/bin:$GOPATH/bin
 

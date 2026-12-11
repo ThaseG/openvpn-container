@@ -10,9 +10,9 @@ sudo chown -R openvpn:openvpn /home/openvpn/config/
 # Check if script for client config exist
 if [ -f "$CLIENT_SCRIPT" ]; then
     # Just for sure add execution parameter
-    sudo chmod +x /home/openvpn/config/client.sh
+    sudo chmod +x "$CLIENT_SCRIPT"
     # Now execute it
-    sudo /home/openvpn/config/client.sh
+    sudo "$CLIENT_SCRIPT"
 
 # If there is no client script, then executing client config
 else

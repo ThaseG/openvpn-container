@@ -288,6 +288,44 @@ jobs:
           --device /dev/net/tun:/dev/net/tun \
           openvpn-client-jammy
 
+    - name: Building openvpn-client-trixie image
+      run: |
+        echo "Building openvpn-client-trixie image ..."
+        docker builder build \
+          -t openvpn-client-trixie \
+          -f testing/openvpn_client_trixie.dockerfile \
+          .
+
+    - name: Deploy openvpn-client-trixie
+      run: |
+        echo "Deploying openvpn-client-trixie container..."
+        docker run -d --name openvpn-client-trixie \
+          -v openvpn_configs:/home/openvpn/config \
+          --network=openvpn_external \
+          --ip=192.168.200.20 \
+          --cap-add NET_ADMIN \
+          --device /dev/net/tun:/dev/net/tun \
+          openvpn-client-trixie
+
+    - name: Building openvpn-client-resolute image
+      run: |
+        echo "Building openvpn-client-resolute image ..."
+        docker builder build \
+          -t openvpn-client-resolute \
+          -f testing/openvpn_client_resolute.dockerfile \
+          .
+
+    - name: Deploy openvpn-client-resolute
+      run: |
+        echo "Deploying openvpn-client-resolute container..."
+        docker run -d --name openvpn-client-resolute \
+          -v openvpn_configs:/home/openvpn/config \
+          --network=openvpn_external \
+          --ip=192.168.200.30 \
+          --cap-add NET_ADMIN \
+          --device /dev/net/tun:/dev/net/tun \
+          openvpn-client-resolute
+
     - name: Building openvpn-protected-service image
       run: |
         echo "Building openvpn-protected-service image ..."
@@ -315,7 +353,7 @@ jobs:
           echo "| ------ | -------- | --------- | ----------- | ------- | ------ |"
         } >> "$GITHUB_STEP_SUMMARY"
         failed=0
-        for client in openvpn-client-bookworm openvpn-client-jammy; do
+        for client in openvpn-client-bookworm openvpn-client-trixie openvpn-client-resolute openvpn-client-jammy; do
           name="${client#openvpn-client-}"
           echo "### ${client}"
           proto=$(docker exec "$client" awk '/^remote /{print toupper($4)}' "/home/openvpn/config/client-${name}.conf" 2>/dev/null || true)
@@ -358,7 +396,7 @@ jobs:
           echo "| ------ | --- | ------ | ------------- | ------ |"
         } >> "$GITHUB_STEP_SUMMARY"
         failed=0
-        for client in openvpn-client-bookworm openvpn-client-jammy; do
+        for client in openvpn-client-bookworm openvpn-client-trixie openvpn-client-resolute openvpn-client-jammy; do
           name="${client#openvpn-client-}"
           line=$(docker logs "$client" 2>&1 | grep "Control Channel:" | tail -1)
           echo "### ${client} control channel"
